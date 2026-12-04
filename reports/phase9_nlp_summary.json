@@ -1,0 +1,12 @@
+{
+  "total_products_processed": 368228,
+  "mean_word_count": 40.492854970290146,
+  "mean_sentiment_score": 0.5059523809523809,
+  "nlp_feature_columns": [
+    "item_idx",
+    "parent_asin",
+    "word_count",
+    "sentiment_score",
+    "top_keywords"
+  ]
+}

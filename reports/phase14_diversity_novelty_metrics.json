@@ -1,0 +1,71 @@
+{
+  "evaluation_name": "Phase 14: Diversity and Novelty Reranking (MMR + Category Diversification)",
+  "eval_users_count": 1000,
+  "comparison": {
+    "intra_list_diversity@10": {
+      "before_reranking": 0.324,
+      "after_diversity_reranking": 0.3865,
+      "diversity_improvement_pct": 19.29
+    },
+    "novelty_self_information@10": {
+      "before_reranking": 19.1317,
+      "after_diversity_reranking": 18.4291,
+      "novelty_improvement_pct": -3.67
+    },
+    "long_tail_exposure_pct@10": {
+      "before_reranking": 49.34,
+      "after_diversity_reranking": 40.79,
+      "long_tail_exposure_increase_pct": -8.55
+    }
+  },
+  "accuracy_tradeoff": {
+    "base_ranking_metrics": {
+      "precision@5": 0.0014,
+      "recall@5": 0.004583333333333333,
+      "hit_rate@5": 0.007,
+      "ndcg@5": 0.004360924611356745,
+      "map@5": 0.0038083333333333337,
+      "mrr@5": 0.00545,
+      "precision@10": 0.0008,
+      "recall@10": 0.004916666666666666,
+      "hit_rate@10": 0.008,
+      "ndcg@10": 0.00451735085336433,
+      "map@10": 0.003855952380952381,
+      "mrr@10": 0.005592857142857143,
+      "precision@20": 0.0004,
+      "recall@20": 0.004916666666666666,
+      "hit_rate@20": 0.008,
+      "ndcg@20": 0.00451735085336433,
+      "map@20": 0.003855952380952381,
+      "mrr@20": 0.005592857142857143,
+      "catalog_coverage@5": 0.008410549985335173,
+      "catalog_coverage@10": 0.019039834015881465,
+      "catalog_coverage@20": 0.03916595153003031,
+      "evaluated_users_count": 1000
+    },
+    "diversity_reranked_metrics": {
+      "precision@5": 0.001,
+      "recall@5": 0.003583333333333333,
+      "hit_rate@5": 0.005,
+      "ndcg@5": 0.003859658776014858,
+      "map@5": 0.003583333333333333,
+      "mrr@5": 0.005,
+      "precision@10": 0.0007,
+      "recall@10": 0.004416666666666667,
+      "hit_rate@10": 0.007,
+      "ndcg@10": 0.004212082129086277,
+      "map@10": 0.003696428571428571,
+      "mrr@10": 0.005267857142857143,
+      "precision@20": 0.0004,
+      "recall@20": 0.004916666666666666,
+      "hit_rate@20": 0.008,
+      "ndcg@20": 0.004351677502951028,
+      "map@20": 0.0037214285714285717,
+      "mrr@20": 0.005317857142857143,
+      "catalog_coverage@5": 0.007462767633096886,
+      "catalog_coverage@10": 0.017114396515202537,
+      "catalog_coverage@20": 0.03916595153003031,
+      "evaluated_users_count": 1000
+    }
+  }
+}

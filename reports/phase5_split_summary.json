@@ -1,0 +1,39 @@
+{
+  "total_interactions": 15473536,
+  "train": {
+    "rows": 12378828,
+    "ratio": 0.7999999482988245,
+    "unique_users": 1584375,
+    "unique_items": 317408,
+    "min_date": "1999-06-13",
+    "max_date": "2021-03-02",
+    "min_timestamp": 929311804000,
+    "max_timestamp": 1614727915579
+  },
+  "validation": {
+    "rows": 1547354,
+    "ratio": 0.10000002585058775,
+    "unique_users": 678309,
+    "unique_items": 149785,
+    "new_users_count": 35836,
+    "min_date": "2021-03-02",
+    "max_date": "2022-04-03",
+    "min_timestamp": 1614727927332,
+    "max_timestamp": 1649008132987
+  },
+  "test": {
+    "rows": 1547354,
+    "ratio": 0.10000002585058775,
+    "unique_users": 575196,
+    "unique_items": 137785,
+    "new_users_count": 47506,
+    "min_date": "2022-04-03",
+    "max_date": "2023-09-12",
+    "min_timestamp": 1649008133088,
+    "max_timestamp": 1694509255248
+  },
+  "temporal_leakage_check": {
+    "train_max_ts_less_equal_val_min_ts": true,
+    "val_max_ts_less_equal_test_min_ts": true
+  }
+}

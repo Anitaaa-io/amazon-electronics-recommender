@@ -1,0 +1,51 @@
+{
+  "dataset_path": "data/raw/Electronics.csv",
+  "columns": [
+    "user_id",
+    "parent_asin",
+    "rating",
+    "timestamp"
+  ],
+  "total_rows": 15473536,
+  "unique_users": 1641026,
+  "unique_products": 368228,
+  "rating_distribution": {
+    "5.0": 10207023,
+    "4.0": 2190347,
+    "1.0": 1287788,
+    "3.0": 1074820,
+    "2.0": 713558
+  },
+  "missing_values": {
+    "user_id": 0,
+    "parent_asin": 0,
+    "rating": 0,
+    "timestamp": 0
+  },
+  "duplicate_user_item_ts_count": 0,
+  "timestamp_range": {
+    "min_raw": 929311804000.0,
+    "max_raw": 1694509255248.0,
+    "start_date": "1999-06-13 22:10:04",
+    "end_date": "2023-09-12 09:00:55"
+  },
+  "user_interaction_stats": {
+    "mean": 9.429183937366014,
+    "median": 7.0,
+    "min": 5,
+    "max": 938,
+    "p25": 5.0,
+    "p75": 10.0,
+    "p95": 22.0
+  },
+  "item_interaction_stats": {
+    "mean": 42.02161704161552,
+    "median": 12.0,
+    "min": 5,
+    "max": 44948,
+    "p25": 7.0,
+    "p75": 27.0,
+    "p95": 135.0
+  },
+  "sparsity": 0.9999743930827167
+}

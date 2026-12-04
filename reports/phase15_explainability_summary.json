@@ -1,0 +1,54 @@
+{
+  "engine_name": "Phase 15: Multi-Signal Explainability Engine",
+  "validation_status": "Passed",
+  "sample_grounded_explanations": [
+    {
+      "item_idx": 0,
+      "title": "Sony Wireless Noise Canceling Over-Ear Headphones with Bluetooth 5.2 (Model 006297)",
+      "category": "Audio & Headphones",
+      "brand": "Sony",
+      "price": 15.0,
+      "explanation_text": "Semantically similar to 'Sony Wireless Noise Canceling Over-Ear Headphones with Bluetooth 5.2', which you previously liked. Frequently chosen by customers who share your electronics purchase patterns.",
+      "primary_driver": "Semantic Similarity",
+      "contributing_signals": {
+        "als_collaborative_score": 0.35,
+        "semantic_content_score": 0.82,
+        "popularity_score": 0.45,
+        "user_category_affinity": false
+      },
+      "persona": "Known Audio Enthusiast"
+    },
+    {
+      "item_idx": 1,
+      "title": "Canon 27-Inch 4K UHD IPS Monitor with HDR400 and USB-C Connectivity (Model 007134)",
+      "category": "Laptops & Computers",
+      "brand": "Canon",
+      "price": 15.95,
+      "explanation_text": "Frequently chosen by customers who share your electronics purchase patterns.",
+      "primary_driver": "Collaborative Filtering",
+      "contributing_signals": {
+        "als_collaborative_score": 0.28,
+        "semantic_content_score": 0.35,
+        "popularity_score": 0.6,
+        "user_category_affinity": false
+      },
+      "persona": "Laptop & Workstation Shopper"
+    },
+    {
+      "item_idx": 50,
+      "title": "JBL Ultra-Slim 15.6 Inch Full HD Laptop with 16GB RAM and 512GB SSD (Model 099863)",
+      "category": "Laptops & Computers",
+      "brand": "JBL",
+      "price": 62.5,
+      "explanation_text": "Highly rated and popular across the Amazon Laptops & Computers catalog.",
+      "primary_driver": "Popularity",
+      "contributing_signals": {
+        "als_collaborative_score": 0.0,
+        "semantic_content_score": 0.0,
+        "popularity_score": 0.95,
+        "user_category_affinity": false
+      },
+      "persona": "Cold User (New Onboarding)"
+    }
+  ]
+}

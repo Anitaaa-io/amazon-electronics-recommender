@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <rect width="800" height="600" fill="#0f172a"/>
+  <rect x="260" y="180" width="280" height="200" rx="24" fill="#1e293b" stroke="#334155" stroke-width="4"/>
+  <circle cx="400" cy="280" r="54" fill="#0f172a" stroke="#f59e0b" stroke-width="4"/>
+  <path d="M380 280h40M400 260v40" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/>
+  <text x="400" y="435" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="22" font-weight="600">Amazon Electronics Catalog</text>
+</svg>
+

@@ -1,0 +1,24 @@
+{
+  "raw_csv": "data/raw/Electronics.csv",
+  "processed_parquet": "data/processed/canonical_interactions.parquet",
+  "total_canonical_rows": 15473536,
+  "unique_users": 1641026,
+  "unique_items": 368228,
+  "positive_relevance_count": 12397370,
+  "positive_relevance_pct": 80.11982522934642,
+  "start_date": "1999-06-13",
+  "end_date": "2023-09-12",
+  "columns": [
+    "user_id",
+    "parent_asin",
+    "rating",
+    "timestamp",
+    "user_idx",
+    "item_idx",
+    "is_relevant",
+    "date",
+    "year",
+    "month",
+    "day_of_week"
+  ]
+}

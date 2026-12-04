@@ -1,0 +1,46 @@
+# Byte-compiled / optimized / DLL files
+**/__pycache__/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Caches and tests
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local data directory (root only; keep src/data/)
+/data/
+*.csv
+
+# Large ML binary artifacts (>50 MB; regenerate or host externally)
+models/cf/*.npy
+models/embeddings/*.npy
+
+# Node / Next.js artifacts (including subfolders)
+node_modules/
+.next/
+out/
+
+# Environment secrets (including subfolders)
+.env
+.env.*
+!.env.example
+
+# SQLite & database files (including subfolders)
+*.db
+*.db-journal
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# System and IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

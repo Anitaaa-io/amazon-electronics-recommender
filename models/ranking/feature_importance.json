@@ -1,0 +1,14 @@
+{
+  "als_score": 8.634652137756348,
+  "semantic_score": -6.612326145172119,
+  "hybrid_score": 3.8582117557525635,
+  "candidate_rank": -9.553180694580078,
+  "user_interaction_count": -0.12179050594568253,
+  "user_pos_count": 0.6511927247047424,
+  "user_mean_rating": 0.28801429271698,
+  "item_interaction_count": 0.8386560082435608,
+  "item_pos_count": -0.7632219791412354,
+  "item_mean_rating": 0.21754944324493408,
+  "item_pop_score": -1.2551556825637817,
+  "category_match": 0.5948505997657776
+}

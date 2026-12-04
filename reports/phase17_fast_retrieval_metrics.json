@@ -1,0 +1,11 @@
+{
+  "pipeline_name": "Phase 17: Multi-Channel Fast Candidate Retrieval",
+  "benchmark_sample_size": 500,
+  "mean_latency_ms": 28.77,
+  "p50_latency_ms": 27.91,
+  "p95_latency_ms": 31.48,
+  "p99_latency_ms": 41.76,
+  "average_candidate_pool_size": 100.0,
+  "catalog_scan_avoided": true,
+  "status": "Target latency < 50ms verified"
+}

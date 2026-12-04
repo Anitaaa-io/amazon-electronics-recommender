@@ -1,0 +1,100 @@
+{
+  "engine_name": "Cold-Start Engine (Stratified Category Popularity + Semantic Retrieval)",
+  "num_cold_validation_users_evaluated": 3000,
+  "num_cold_test_users_evaluated": 3000,
+  "coverage_guarantee": "100% non-empty recommendations",
+  "sample_cold_item_test": [
+    {
+      "item_idx": 329035,
+      "score": 0.8471,
+      "reason": "Semantically related in Audio & Headphones",
+      "title": "Sony Wireless Noise Canceling Over-Ear Headphones with Bluetooth 5.2 (Model B09SFT)"
+    },
+    {
+      "item_idx": 262395,
+      "score": 0.8471,
+      "reason": "Semantically related in Audio & Headphones",
+      "title": "Sony Wireless Noise Canceling Over-Ear Headphones with Bluetooth 5.2 (Model B07WL8)"
+    },
+    {
+      "item_idx": 0,
+      "score": 0.8471,
+      "reason": "Semantically related in Audio & Headphones",
+      "title": "Sony Wireless Noise Canceling Over-Ear Headphones with Bluetooth 5.2 (Model 006297)"
+    },
+    {
+      "item_idx": 199920,
+      "score": 0.8471,
+      "reason": "Semantically related in Audio & Headphones",
+      "title": "Sony Wireless Noise Canceling Over-Ear Headphones with Bluetooth 5.2 (Model B074P1)"
+    },
+    {
+      "item_idx": 261800,
+      "score": 0.8471,
+      "reason": "Semantically related in Audio & Headphones",
+      "title": "Sony Wireless Noise Canceling Over-Ear Headphones with Bluetooth 5.2 (Model B07WC7)"
+    }
+  ],
+  "validation_metrics": {
+    "precision@5": 0.0036666666666666666,
+    "recall@5": 0.005633659396159396,
+    "hit_rate@5": 0.018,
+    "ndcg@5": 0.0075061238809415376,
+    "map@5": 0.005424999999999999,
+    "mrr@5": 0.014944444444444446,
+    "precision@10": 0.002466666666666667,
+    "recall@10": 0.007190529378029377,
+    "hit_rate@10": 0.024,
+    "ndcg@10": 0.0076598561869278825,
+    "map@10": 0.005140465167548501,
+    "mrr@10": 0.015685185185185187,
+    "precision@20": 0.0022333333333333337,
+    "recall@20": 0.013670559533059531,
+    "hit_rate@20": 0.041666666666666664,
+    "ndcg@20": 0.009987081189321498,
+    "map@20": 0.005698422494012321,
+    "mrr@20": 0.01723876031376031,
+    "precision@50": 0.00158,
+    "recall@50": 0.022949635087135087,
+    "hit_rate@50": 0.072,
+    "ndcg@50": 0.012664266295527502,
+    "map@50": 0.006015185249767159,
+    "mrr@50": 0.018200169251393093,
+    "catalog_coverage@5": 1.3578543728342223e-05,
+    "catalog_coverage@10": 2.7157087456684446e-05,
+    "catalog_coverage@20": 5.431417491336889e-05,
+    "catalog_coverage@50": 0.00013578543728342223,
+    "evaluated_users_count": 3000
+  },
+  "test_metrics": {
+    "precision@5": 0.0010666666666666667,
+    "recall@5": 0.0013944444444444445,
+    "hit_rate@5": 0.005333333333333333,
+    "ndcg@5": 0.0015821882527229615,
+    "map@5": 0.000921111111111111,
+    "mrr@5": 0.0033833333333333332,
+    "precision@10": 0.0008666666666666668,
+    "recall@10": 0.0023,
+    "hit_rate@10": 0.008666666666666666,
+    "ndcg@10": 0.0018628511016810772,
+    "map@10": 0.0009278240740740741,
+    "mrr@10": 0.003804629629629629,
+    "precision@20": 0.0010666666666666667,
+    "recall@20": 0.004582763532763533,
+    "hit_rate@20": 0.02033333333333333,
+    "ndcg@20": 0.0029580457414845607,
+    "map@20": 0.001160492331742332,
+    "mrr@20": 0.004857154882154883,
+    "precision@50": 0.0007866666666666667,
+    "recall@50": 0.00869088846976778,
+    "hit_rate@50": 0.037333333333333336,
+    "ndcg@50": 0.004186800949350731,
+    "map@50": 0.0012871065197746295,
+    "mrr@50": 0.005399698995699434,
+    "catalog_coverage@5": 1.3578543728342223e-05,
+    "catalog_coverage@10": 2.7157087456684446e-05,
+    "catalog_coverage@20": 5.431417491336889e-05,
+    "catalog_coverage@50": 0.00013578543728342223,
+    "evaluated_users_count": 3000
+  }
+}
