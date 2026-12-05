@@ -7,12 +7,13 @@ and performs dense vector cosine retrieval.
 import json
 import logging
 from pathlib import Path
-from typing import Dict, List, Set, Any, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 import numpy as np
 import pandas as pd
 
 from src.config import PROCESSED_DATA_DIR, METADATA_DIR, MODELS_DIR, REPORTS_DIR, EVAL_KS
 from src.evaluation.metrics import evaluate_batch_recommendations
+from src.storage.compact_store import CompactEmbeddingMatrix, ContiguousIndexMap
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -29,16 +30,49 @@ class SemanticEmbeddingRecommender:
         self.item_idx_to_row: Dict[int, int] = {}
         self.row_to_item_idx: Dict[int, int] = {}
 
-    def fit_or_load(self, catalog_df: pd.DataFrame, embeddings_path: Path = MODELS_DIR / "embeddings" / "product_embeddings.npy"):
+    def fit_or_load(
+        self,
+        catalog_df: Optional[pd.DataFrame] = None,
+        embeddings_path: Path = MODELS_DIR / "embeddings" / "product_embeddings.npy",
+        embeddings_obj: Optional[Any] = None,
+        n_items: Optional[int] = None,
+    ):
         embeddings_dir = MODELS_DIR / "embeddings"
         embeddings_dir.mkdir(parents=True, exist_ok=True)
-        
-        self.item_idx_to_row = {idx: i for i, idx in enumerate(catalog_df['item_idx'])}
-        self.row_to_item_idx = {i: idx for i, idx in enumerate(catalog_df['item_idx'])}
+        compact_emb_path = embeddings_dir / "compact_embeddings.npz"
 
-        if embeddings_path.exists():
+        if embeddings_obj is not None:
+            self.embeddings = embeddings_obj
+            count = n_items if n_items is not None else len(embeddings_obj)
+            self.item_idx_to_row = ContiguousIndexMap(count)
+            self.row_to_item_idx = ContiguousIndexMap(count)
+            logger.info(f"Reusing shared semantic embeddings matrix shape: {self.embeddings.shape}")
+            return
+
+        if catalog_df is not None:
+            item_idxs = catalog_df['item_idx'].to_numpy()
+            if len(item_idxs) > 0 and item_idxs[0] == 0 and item_idxs[-1] == len(item_idxs) - 1 and np.array_equal(item_idxs, np.arange(len(item_idxs))):
+                self.item_idx_to_row = ContiguousIndexMap(len(item_idxs))
+                self.row_to_item_idx = ContiguousIndexMap(len(item_idxs))
+            else:
+                self.item_idx_to_row = {int(idx): i for i, idx in enumerate(item_idxs)}
+                self.row_to_item_idx = {i: int(idx) for i, idx in enumerate(item_idxs)}
+
+        if compact_emb_path.exists():
+            logger.info(f"Loading compact semantic embeddings from {compact_emb_path}...")
+            self.embeddings = CompactEmbeddingMatrix.from_npz(compact_emb_path)
+            if not self.item_idx_to_row:
+                count = n_items if n_items is not None else len(self.embeddings)
+                self.item_idx_to_row = ContiguousIndexMap(count)
+                self.row_to_item_idx = ContiguousIndexMap(count)
+            logger.info(f"Loaded compact embeddings matrix shape: {self.embeddings.shape}")
+        elif embeddings_path.exists():
             logger.info(f"Loading precomputed semantic embeddings from {embeddings_path}...")
             self.embeddings = np.load(embeddings_path, mmap_mode='r')
+            if not self.item_idx_to_row:
+                count = n_items if n_items is not None else len(self.embeddings)
+                self.item_idx_to_row = ContiguousIndexMap(count)
+                self.row_to_item_idx = ContiguousIndexMap(count)
             logger.info(f"Loaded embeddings matrix shape: {self.embeddings.shape}")
         else:
             import re
@@ -69,10 +103,13 @@ class SemanticEmbeddingRecommender:
                 self.encoder = SentenceTransformer(self.model_name, local_files_only=True)
             except Exception:
                 self.encoder = SentenceTransformer(self.model_name)
-        query_vec = self.encoder.encode([query], normalize_embeddings=True)[0]
-        scores = np.dot(self.embeddings, query_vec)
+        query_vec = self.encoder.encode([query], normalize_embeddings=True, show_progress_bar=False)[0]
+        if hasattr(self.embeddings, "dot_all"):
+            scores = self.embeddings.dot_all(query_vec)
+        else:
+            scores = np.dot(self.embeddings, query_vec)
         top_rows = np.argsort(scores)[::-1][:top_k]
-        return [(self.row_to_item_idx[r], float(scores[r])) for r in top_rows]
+        return [(self.row_to_item_idx[int(r)], float(scores[r])) for r in top_rows]
 
     def query_similar_items(self, item_idx: int, top_k: int = 10) -> List[Tuple[int, float]]:
         """Retrieve top-K semantically similar products for a given item."""
@@ -80,11 +117,14 @@ class SemanticEmbeddingRecommender:
             return []
         target_row = self.item_idx_to_row[item_idx]
         target_vec = self.embeddings[target_row]
-        scores = np.dot(self.embeddings, target_vec)
+        if hasattr(self.embeddings, "dot_all"):
+            scores = self.embeddings.dot_all(target_vec)
+        else:
+            scores = np.dot(self.embeddings, target_vec)
         top_rows = np.argsort(scores)[::-1][:top_k + 1]
         results = []
         for r in top_rows:
-            i_idx = self.row_to_item_idx[r]
+            i_idx = self.row_to_item_idx[int(r)]
             if i_idx != item_idx:
                 results.append((i_idx, float(scores[r])))
                 if len(results) == top_k:
@@ -101,7 +141,10 @@ class SemanticEmbeddingRecommender:
         if norm > 0:
             user_profile_vec /= norm
 
-        scores = np.dot(self.embeddings, user_profile_vec)
+        if hasattr(self.embeddings, "dot_all"):
+            scores = self.embeddings.dot_all(user_profile_vec).copy()
+        else:
+            scores = np.dot(self.embeddings, user_profile_vec)
 
         if exclude_items:
             for i in exclude_items:
@@ -109,7 +152,7 @@ class SemanticEmbeddingRecommender:
                     scores[self.item_idx_to_row[i]] = -1.0
 
         top_rows = np.argsort(scores)[::-1][:top_k]
-        return [self.row_to_item_idx[r] for r in top_rows if scores[r] > 0]
+        return [self.row_to_item_idx[int(r)] for r in top_rows if scores[r] > 0]
 
 
 def evaluate_semantic_embeddings() -> Dict[str, Any]:

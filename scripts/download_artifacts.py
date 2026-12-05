@@ -30,10 +30,38 @@ REQUIRED_ARTIFACTS = [
 ]
 
 
+COMPACT_OUTPUTS = [
+    "models/embeddings/compact_embeddings.npz",
+    "data/metadata/compact_stores/store_meta.json",
+    "data/metadata/compact_stores/catalog_hot_arrays.npz",
+    "data/metadata/catalog_store.db",
+]
+
+
 def ensure_artifacts() -> None:
+    compact_ready = all((BASE_DIR / rel).exists() and (BASE_DIR / rel).stat().st_size > 0 for rel in COMPACT_OUTPUTS)
+    core_cf_ready = all(
+        (BASE_DIR / rel).exists() and (BASE_DIR / rel).stat().st_size > 0
+        for rel in (
+            "models/cf/user_factors.npy",
+            "models/cf/item_factors.npy",
+            "models/cf/item_similarity.npz",
+            "models/popularity/popular_items.parquet",
+            "models/ranking/ranking_model.pkl",
+            "models/ranking/normalization_params.npz",
+        )
+    )
+    if compact_ready and core_cf_ready:
+        logger.info("All compact serving stores and CF/ranking artifacts are present locally.")
+        return
+
     missing = [rel for rel in REQUIRED_ARTIFACTS if not (BASE_DIR / rel).exists() or (BASE_DIR / rel).stat().st_size == 0]
     if not missing:
         logger.info("All %d required ML artifacts and metadata files are present locally.", len(REQUIRED_ARTIFACTS))
+        if not compact_ready:
+            from scripts.build_compact_serving_store import build_all
+            logger.info("Building compact serving stores from local artifacts...")
+            build_all(force=False)
         return
 
     repo_id = os.getenv("HF_ARTIFACT_REPO", "").strip()
@@ -66,6 +94,11 @@ def ensure_artifacts() -> None:
             local_dir=str(BASE_DIR),
             token=token,
         )
+
+    if not compact_ready:
+        from scripts.build_compact_serving_store import build_all
+        logger.info("Building compact serving stores after artifact synchronization...")
+        build_all(force=False)
 
     logger.info("All required ML artifacts downloaded successfully.")
 

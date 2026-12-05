@@ -18,6 +18,20 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 
+class _ItemStatsScoreProxy:
+    """Zero-copy dict-like proxy reading precomputed pop_score from CompactItemStats."""
+
+    def __init__(self, item_stats: Any):
+        self._item_stats = item_stats
+
+    def get(self, item_idx: int, default: float = 0.0) -> float:
+        if hasattr(self._item_stats, "get_tuple"):
+            cnt, _, _, pop = self._item_stats.get_tuple(int(item_idx))
+            return pop if cnt > 0.0 else default
+        info = self._item_stats.get(item_idx)
+        return float(info.get("pop_score", default)) if info else default
+
+
 class PopularityRecommender:
     """
     Popularity Recommender Baseline.
@@ -51,14 +65,19 @@ class PopularityRecommender:
         self.is_fitted = True
         logger.info(f"Popularity model fitted across {len(self.popular_items_idx):,} catalog items.")
 
-    def load_or_fit(self, train_df: pd.DataFrame = None):
+    def load_or_fit(self, train_df: pd.DataFrame = None, item_stats: Any = None):
         """Load precomputed popular items parquet if available, otherwise fit."""
         pop_path = MODELS_DIR / "popularity" / "popular_items.parquet"
         if pop_path.exists():
             logger.info(f"Loading precomputed popular items from {pop_path}...")
-            pop_df = pd.read_parquet(pop_path)
-            self.popular_items_idx = pop_df['item_idx'].tolist()
-            self.item_scores = dict(zip(pop_df['item_idx'], pop_df['pop_score']))
+            if item_stats is not None:
+                pop_df = pd.read_parquet(pop_path, columns=['item_idx'])
+                self.popular_items_idx = pop_df['item_idx'].tolist()
+                self.item_scores = _ItemStatsScoreProxy(item_stats)
+            else:
+                pop_df = pd.read_parquet(pop_path)
+                self.popular_items_idx = pop_df['item_idx'].tolist()
+                self.item_scores = dict(zip(pop_df['item_idx'], pop_df['pop_score']))
             self.is_fitted = True
             return
         if train_df is not None:

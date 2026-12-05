@@ -64,9 +64,14 @@ class RecommendationService:
                 )
 
             self._is_initialized = True
+            catalog_count = (
+                self.engine.catalog_store.n_items
+                if self.engine.catalog_store is not None
+                else (len(self.engine.catalog_df) if self.engine.catalog_df is not None else 0)
+            )
             logger.info(
                 f"RecommendationService initialized in {(time.perf_counter() - t0):.2f}s "
-                f"({len(self.engine.catalog_df):,} catalog items, {len(self.engine.user_history):,} users indexed)."
+                f"({catalog_count:,} catalog items, {len(self.engine.user_history):,} users indexed)."
             )
         except Exception as e:
             self._init_error = str(e)
@@ -95,6 +100,11 @@ class RecommendationService:
             }
 
         e = self.engine
+        catalog_count = (
+            e.catalog_store.n_items
+            if getattr(e, "catalog_store", None) is not None
+            else (len(e.catalog_df) if e.catalog_df is not None else 0)
+        )
         deps = {
             "als_candidate_retriever": bool(e.retriever and e.retriever.als_user_factors is not None),
             "item_similarity_cf": bool(e.retriever and e.retriever.item_sim_matrix is not None),
@@ -103,7 +113,7 @@ class RecommendationService:
             "cold_start_engine": bool(e.cold_start and (getattr(e.cold_start, "is_ready", False) or getattr(e.cold_start, "is_initialized", False))),
             "diversity_reranker": bool(e.reranker and e.reranker.is_ready),
             "explainer_metadata": bool(e.explainer and e.explainer.is_initialized),
-            "product_catalog": bool(e.catalog_df is not None and not e.catalog_df.empty),
+            "product_catalog": bool(catalog_count > 0),
         }
 
         all_ok = all(deps.values())
@@ -112,7 +122,7 @@ class RecommendationService:
             "status": "healthy" if all_ok else "degraded",
             "engine_ready": e.is_ready,
             "version": API_VERSION,
-            "total_catalog_items": len(e.catalog_df) if e.catalog_df is not None else 0,
+            "total_catalog_items": catalog_count,
             "known_users": len(e.user_history),
             "dependencies": deps
         }
@@ -203,6 +213,11 @@ class RecommendationService:
         if item_idx is None or item_idx not in self.engine.explainer.item_metadata:
             raise KeyError(f"Product '{item_id}' not found in catalog.")
 
+        if getattr(self.engine, "catalog_store", None) is not None:
+            details = self.engine.catalog_store.get_product_details(item_idx)
+            if details is not None:
+                return details
+
         meta = self.engine.explainer.item_metadata[item_idx]
         result = {
             "item_idx": item_idx,
@@ -277,6 +292,26 @@ class RecommendationService:
     ) -> Dict[str, Any]:
         """Browse, search, filter and paginate through catalog without raw CSV scans."""
         self._ensure_ready()
+        if getattr(self.engine, "catalog_store", None) is not None:
+            clean_items, total = self.engine.catalog_store.browse_products(
+                query=query,
+                category=category,
+                brand=brand,
+                min_price=min_price,
+                max_price=max_price,
+                sort_by=sort_by,
+                page=page,
+                page_size=page_size,
+            )
+            total_pages = max(1, math.ceil(total / page_size))
+            return {
+                "products": clean_items,
+                "total": total,
+                "page": page,
+                "page_size": page_size,
+                "total_pages": total_pages,
+            }
+
         if self.engine.catalog_df is None:
             raise RuntimeError("Product catalog DataFrame is not loaded.")
 
@@ -337,6 +372,8 @@ class RecommendationService:
     def get_categories(self) -> List[Dict[str, Any]]:
         """List available categories with product counts."""
         self._ensure_ready()
+        if getattr(self.engine, "catalog_store", None) is not None:
+            return self.engine.catalog_store.get_category_counts()
         if self.engine.catalog_df is None:
             return []
         counts = self.engine.catalog_df["category"].value_counts().to_dict()

@@ -19,6 +19,7 @@ import pandas as pd
 import scipy.sparse as sp
 
 from src.config import PROCESSED_DATA_DIR, METADATA_DIR, MODELS_DIR, REPORTS_DIR, CANDIDATE_POOL_SIZE
+from src.storage.compact_store import CompactCatalogStore, CompactEmbeddingMatrix
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -47,6 +48,9 @@ class FastCandidateRetriever:
         pop_path: Path = MODELS_DIR / "popularity" / "popular_items.parquet",
         catalog_df: Optional[pd.DataFrame] = None,
         item_category: Optional[Dict[int, str]] = None,
+        catalog_store: Optional[CompactCatalogStore] = None,
+        embeddings_obj: Optional[Any] = None,
+        popular_items_idx: Optional[List[int]] = None,
     ):
         logger.info("Initializing FastCandidateRetriever channels...")
         
@@ -62,31 +66,50 @@ class FastCandidateRetriever:
             logger.info(f"Loading sparse Item-Item CF matrix from {sim_path}...")
             self.item_sim_matrix = sp.load_npz(sim_path)
 
-        # 3. Semantic Embeddings
-        if emb_path.exists():
+        # 3. Semantic Embeddings (prefer shared deduplicated compact matrix)
+        compact_emb_path = MODELS_DIR / "embeddings" / "compact_embeddings.npz"
+        if embeddings_obj is not None:
+            self.product_embeddings = embeddings_obj
+        elif compact_emb_path.exists():
+            logger.info(f"Loading shared compact semantic embeddings from {compact_emb_path}...")
+            self.product_embeddings = CompactEmbeddingMatrix.from_npz(compact_emb_path)
+        elif emb_path.exists():
             logger.info(f"Loading dense semantic embeddings from {emb_path}...")
             self.product_embeddings = np.load(emb_path, mmap_mode='r')
 
         # 4. Popular items & category cache
-        if pop_path.exists():
-            pop_df = pd.read_parquet(pop_path)
+        if popular_items_idx is not None:
+            self.popular_items_idx = list(popular_items_idx)
+        elif pop_path.exists():
+            pop_df = pd.read_parquet(pop_path, columns=['item_idx'])
             self.popular_items_idx = pop_df['item_idx'].tolist()
 
-        if catalog_df is not None:
-            cat_df = catalog_df[['item_idx', 'category']]
-        elif catalog_path.exists():
-            cat_df = pd.read_parquet(catalog_path, columns=['item_idx', 'category'])
+        if catalog_store is not None:
+            self.item_category = item_category if item_category is not None else catalog_store.category_lookup
+            n_pop_items = max((max(self.popular_items_idx) + 1) if self.popular_items_idx else 0, catalog_store.n_items)
+            pop_rank = np.full(n_pop_items, 9_999_999, dtype=np.int32)
+            for r, it in enumerate(self.popular_items_idx):
+                if 0 <= it < n_pop_items:
+                    pop_rank[it] = r
+            for cid, cat in enumerate(catalog_store.categories):
+                cat_items = np.flatnonzero(catalog_store.item_cat_id == cid)
+                ordered = cat_items[np.argsort(pop_rank[cat_items], kind='stable')[:200]]
+                self.category_popular_cache[cat] = ordered.tolist()
         else:
-            cat_df = None
+            if catalog_df is not None:
+                cat_df = catalog_df[['item_idx', 'category']]
+            elif catalog_path.exists():
+                cat_df = pd.read_parquet(catalog_path, columns=['item_idx', 'category'])
+            else:
+                cat_df = None
 
-        if cat_df is not None:
-            self.item_category = item_category if item_category is not None else dict(zip(cat_df['item_idx'], cat_df['category']))
-            
-            pop_rank = {it: r for r, it in enumerate(self.popular_items_idx)}
-            for cat in cat_df['category'].dropna().unique():
-                c_items = cat_df[cat_df['category'] == cat]['item_idx'].tolist()
-                c_items.sort(key=lambda x: pop_rank.get(x, 9999999))
-                self.category_popular_cache[cat] = c_items[:200]
+            if cat_df is not None:
+                self.item_category = item_category if item_category is not None else dict(zip(cat_df['item_idx'], cat_df['category']))
+                pop_rank = {it: r for r, it in enumerate(self.popular_items_idx)}
+                for cat in cat_df['category'].dropna().unique():
+                    c_items = cat_df[cat_df['category'] == cat]['item_idx'].tolist()
+                    c_items.sort(key=lambda x: pop_rank.get(x, 9999999))
+                    self.category_popular_cache[cat] = c_items[:200]
 
         self.is_ready = True
         logger.info("FastCandidateRetriever initialized successfully.")
@@ -120,7 +143,10 @@ class FastCandidateRetriever:
         """Channel 3: Dense semantic vector cosine retrieval."""
         if self.product_embeddings is None or user_profile_vec is None:
             return {}
-        scores = np.dot(self.product_embeddings, user_profile_vec)
+        if hasattr(self.product_embeddings, "dot_all"):
+            scores = self.product_embeddings.dot_all(user_profile_vec)
+        else:
+            scores = np.dot(self.product_embeddings, user_profile_vec)
         top_idx = np.argsort(scores)[::-1][:top_n]
         return {int(idx): float(scores[idx]) for idx in top_idx}
 

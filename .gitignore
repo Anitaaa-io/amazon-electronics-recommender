@@ -16,6 +16,7 @@ htmlcov/
 # Large ML binary artifacts (>50 MB; regenerate or host externally)
 models/cf/*.npy
 models/embeddings/*.npy
+models/embeddings/*.npz
 
 # Node / Next.js artifacts (including subfolders)
 node_modules/
@@ -38,6 +39,10 @@ out/
 .venv/
 venv/
 ENV/
+
+# Local tools & binaries
+/tools/
+*.exe
 
 # System and IDE
 .DS_Store

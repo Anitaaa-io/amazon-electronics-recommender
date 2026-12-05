@@ -25,6 +25,18 @@ from src.models.ranking import PersonalizedRankingModel
 from src.models.cold_start import ColdStartEngine
 from src.models.diversity_novelty import DiversityNoveltyReranker
 from src.models.explainability import RecommendationExplainer
+from src.storage.compact_store import (
+    CompactAsinToIdxMap,
+    CompactCatalogStore,
+    CompactEmbeddingMatrix,
+    CompactIdxToAsinMap,
+    CompactItemMetadataMap,
+    CompactItemStats,
+    CompactTopCategoryMap,
+    CompactUserHistory,
+    CompactUserMap,
+    CompactUserStats,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -41,13 +53,14 @@ class RecommendationEngine:
         self.reranker = DiversityNoveltyReranker(mmr_lambda=0.70, novelty_weight=0.15, max_items_per_category=3)
         self.explainer = RecommendationExplainer()
 
-        self.user_to_idx: Dict[str, int] = {}
+        self.user_to_idx: Any = {}
         self._user_idx_upper_bound: int = 0
         self._valid_user_indices: Optional[Set[int]] = None
-        self.asin_to_idx: Dict[str, int] = {}
-        self.idx_to_asin: Dict[int, str] = {}
-        self.user_history: Dict[int, List[int]] = {}
-        self.catalog_df: pd.DataFrame = None
+        self.asin_to_idx: Any = {}
+        self.idx_to_asin: Any = {}
+        self.user_history: Any = {}
+        self.catalog_df: Optional[pd.DataFrame] = None
+        self.catalog_store: Optional[CompactCatalogStore] = None
         self.is_ready = False
 
         self._load_all_artifacts()
@@ -56,6 +69,86 @@ class RecommendationEngine:
         """Load all precomputed models and metadata indexes into memory."""
         logger.info("Initializing Canonical RecommendationEngine...")
         t0 = time.perf_counter()
+
+        user_map_path = METADATA_DIR / "user_mapping.parquet"
+        item_map_path = METADATA_DIR / "item_mapping.parquet"
+        catalog_path = METADATA_DIR / "product_catalog.parquet"
+        compact_dir = METADATA_DIR / "compact_stores"
+        compact_meta_path = compact_dir / "store_meta.json"
+        catalog_db_path = METADATA_DIR / "catalog_store.db"
+        catalog_hot_path = compact_dir / "catalog_hot_arrays.npz"
+        compact_emb_path = MODELS_DIR / "embeddings" / "compact_embeddings.npz"
+
+        # Fast-path: Zero-bloat memory-mapped + SQLite serving stores (exact numerical equivalence)
+        if (
+            compact_meta_path.exists()
+            and catalog_db_path.exists()
+            and catalog_hot_path.exists()
+            and compact_emb_path.exists()
+        ):
+            logger.info("Loading compact mmap/SQLite serving stores...")
+            with open(compact_meta_path, "r") as f:
+                meta = json.load(f)
+
+            self.user_to_idx = CompactUserMap(compact_dir, meta)
+            self._user_idx_upper_bound = int(meta["n_users_total"])
+            self._valid_user_indices = None
+
+            self.catalog_store = CompactCatalogStore(catalog_db_path, catalog_hot_path)
+            self.asin_to_idx = CompactAsinToIdxMap(self.catalog_store)
+            self.idx_to_asin = CompactIdxToAsinMap(self.catalog_store)
+            self.catalog_df = None
+
+            self.user_history = CompactUserHistory(compact_dir, meta["n_known_history_users"])
+            user_stats = CompactUserStats(compact_dir / "user_stats.npy", meta["n_user_stats"])
+            item_stats = CompactItemStats(compact_dir / "item_stats.npy", meta["n_item_stats"])
+            user_top_category = CompactTopCategoryMap(
+                compact_dir / "user_top_category.npy",
+                meta["categories"],
+                meta["n_top_cat"],
+            )
+            item_metadata = CompactItemMetadataMap(self.catalog_store)
+            shared_item_category = self.catalog_store.category_lookup
+            shared_embeddings = CompactEmbeddingMatrix.from_npz(compact_emb_path)
+
+            self.retriever.initialize(
+                catalog_path=catalog_path,
+                catalog_store=self.catalog_store,
+                item_category=shared_item_category,
+                embeddings_obj=shared_embeddings,
+            )
+            self.ranker.load()
+            self.ranker.load_precomputed_stores(
+                user_stats=user_stats,
+                item_stats=item_stats,
+                user_top_category=user_top_category,
+                item_category=shared_item_category,
+            )
+            self.cold_start.initialize(
+                catalog_path=catalog_path,
+                catalog_store=self.catalog_store,
+                item_metadata=item_metadata,
+                item_to_category=shared_item_category,
+                embeddings_obj=shared_embeddings,
+                item_stats=item_stats,
+            )
+            self.reranker.initialize(
+                catalog_path=catalog_path,
+                catalog_store=self.catalog_store,
+                item_stats=item_stats,
+                item_category=shared_item_category,
+                embeddings_obj=shared_embeddings,
+            )
+            self.explainer.load_precomputed_stores(
+                user_history=self.user_history,
+                user_top_category=user_top_category,
+                item_metadata=item_metadata,
+                catalog_df=None,
+            )
+            self.is_ready = True
+            gc.collect()
+            logger.info(f"Canonical RecommendationEngine ready (compact mode) in {(time.perf_counter() - t0):.2f}s.")
+            return
 
         # 1. Load Mappings
         user_map_path = METADATA_DIR / "user_mapping.parquet"
@@ -218,8 +311,10 @@ class RecommendationEngine:
             # Filter and format
             results = []
             for item_idx, score, reason in cold_recs:
-                meta = self.explainer.item_metadata.get(item_idx, {})
-                price = meta.get("price", 0.0)
+                if self.catalog_store is not None:
+                    price = self.catalog_store.get_price(item_idx)
+                else:
+                    price = self.explainer.item_metadata.get(item_idx, {}).get("price", 0.0)
                 if min_price is not None and price < min_price:
                     continue
                 if max_price is not None and price > max_price:
@@ -258,9 +353,13 @@ class RecommendationEngine:
         # Apply category and price filtering on candidate pool
         filtered_cands = []
         for it in candidates:
-            meta = self.explainer.item_metadata.get(it, {})
-            cat = meta.get("category", "")
-            price = meta.get("price", 0.0)
+            if self.catalog_store is not None:
+                cat = self.catalog_store.get_category(it, "")
+                price = self.catalog_store.get_price(it)
+            else:
+                meta = self.explainer.item_metadata.get(it, {})
+                cat = meta.get("category", "")
+                price = meta.get("price", 0.0)
             if category_filter and category_filter != "All" and cat != category_filter:
                 continue
             if min_price is not None and price < min_price:
@@ -351,8 +450,8 @@ class RecommendationEngine:
         matches = self.cold_start.find_similar_items(item_idx, top_k=top_k * 2)
         recommendations = []
         for it, sc, reas in matches:
-            meta = self.explainer.item_metadata.get(it, {})
-            if category_filter and category_filter != "All" and meta.get("category") != category_filter:
+            cat = self.catalog_store.get_category(it, "") if self.catalog_store is not None else self.explainer.item_metadata.get(it, {}).get("category", "")
+            if category_filter and category_filter != "All" and cat != category_filter:
                 continue
             exp = self.explainer.explain_recommendation(
                 user_idx=None,
@@ -428,9 +527,13 @@ class RecommendationEngine:
 
         results = []
         for it, sc, reas in matched_items:
-            meta = self.explainer.item_metadata.get(it, {})
-            cat = meta.get("category", "")
-            price = meta.get("price", 0.0)
+            if self.catalog_store is not None:
+                cat = self.catalog_store.get_category(it, "")
+                price = self.catalog_store.get_price(it)
+            else:
+                meta = self.explainer.item_metadata.get(it, {})
+                cat = meta.get("category", "")
+                price = meta.get("price", 0.0)
             if preferred_categories and cat not in preferred_categories:
                 continue
             if max_price is not None and price > max_price:

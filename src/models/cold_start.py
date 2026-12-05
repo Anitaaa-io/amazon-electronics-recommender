@@ -53,14 +53,47 @@ class ColdStartEngine:
         self,
         catalog_path: Path = METADATA_DIR / "product_catalog.parquet",
         catalog_df: Optional[pd.DataFrame] = None,
-        item_metadata: Optional[Dict[int, Dict[str, Any]]] = None,
-        item_to_category: Optional[Dict[int, str]] = None,
+        item_metadata: Optional[Any] = None,
+        item_to_category: Optional[Any] = None,
+        catalog_store: Optional[Any] = None,
+        embeddings_obj: Optional[Any] = None,
+        item_stats: Optional[Any] = None,
     ):
         """Load catalog metadata, precomputed popularity, and embeddings."""
         logger.info("Initializing ColdStartEngine...")
-        self.popularity_model.load_or_fit()
+        self.popularity_model.load_or_fit(item_stats=item_stats)
+
+        if catalog_store is not None:
+            self.catalog_df = None
+            self.semantic_model.fit_or_load(
+                embeddings_obj=embeddings_obj,
+                n_items=catalog_store.n_items,
+            )
+            self.categories = sorted(catalog_store.categories)
+            self._shared_item_metadata = item_metadata
+            self.item_to_category = item_to_category if item_to_category is not None else catalog_store.category_lookup
+
+            logger.info("Indexing popular items per category for stratified cold-start exploration...")
+            pop_rank = np.full(catalog_store.n_items, 9_999_999, dtype=np.int32)
+            for rank, item_idx in enumerate(self.popularity_model.popular_items_idx):
+                if 0 <= item_idx < catalog_store.n_items:
+                    pop_rank[item_idx] = rank
+
+            for cat in self.categories:
+                cid = catalog_store.cat_to_id.get(cat)
+                if cid is not None:
+                    cat_items = np.flatnonzero(catalog_store.item_cat_id == cid)
+                    ordered = cat_items[np.argsort(pop_rank[cat_items], kind='stable')[:2000]]
+                    self.category_to_popular_items[cat] = ordered.tolist()
+                else:
+                    self.category_to_popular_items[cat] = []
+
+            self.is_initialized = True
+            logger.info(f"ColdStartEngine ready across {len(self.categories)} categories and {catalog_store.n_items:,} products.")
+            return
+
         self.catalog_df = catalog_df if catalog_df is not None else pd.read_parquet(catalog_path)
-        self.semantic_model.fit_or_load(self.catalog_df)
+        self.semantic_model.fit_or_load(self.catalog_df, embeddings_obj=embeddings_obj)
 
         self.categories = sorted(self.catalog_df['category'].dropna().unique().tolist())
         if item_metadata is not None:

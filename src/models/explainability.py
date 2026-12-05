@@ -31,10 +31,10 @@ class RecommendationExplainer:
 
     def load_precomputed_stores(
         self,
-        user_history: Dict[int, List[int]],
-        user_top_category: Dict[int, str],
-        item_metadata: Dict[int, Dict[str, Any]],
-        catalog_df: pd.DataFrame
+        user_history: Any,
+        user_top_category: Any,
+        item_metadata: Any,
+        catalog_df: Optional[pd.DataFrame] = None
     ):
         """Directly populate explainer state from precomputed cache."""
         self.user_history = user_history

@@ -5,8 +5,14 @@ Exposes REST endpoints with CORS, structured validation, request logging, and Op
 """
 
 import logging
+import os
 from contextlib import asynccontextmanager
 from typing import Optional
+
+# Constrain native BLAS/OpenMP thread pools before heavy scientific imports
+# to prevent multi-hundred-MB thread arena allocations on low-RAM instances.
+for _env_key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS", "TORCH_NUM_THREADS"):
+    os.environ.setdefault(_env_key, "1")
 
 import uvicorn
 from fastapi import FastAPI

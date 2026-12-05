@@ -56,17 +56,22 @@ class PersonalizedRankingModel:
 
     def load_precomputed_stores(
         self,
-        user_stats: Dict[int, Dict[str, float]],
-        item_stats: Dict[int, Dict[str, float]],
-        user_top_category: Dict[int, str],
-        catalog_df: pd.DataFrame,
-        item_category: Optional[Dict[int, str]] = None,
+        user_stats: Any,
+        item_stats: Any,
+        user_top_category: Any,
+        catalog_df: Optional[pd.DataFrame] = None,
+        item_category: Optional[Any] = None,
     ):
         """Directly populate feature stores from precomputed cache."""
         self.user_stats = user_stats
         self.item_stats = item_stats
         self.user_top_category = user_top_category
-        self.item_category = item_category if item_category is not None else dict(zip(catalog_df['item_idx'], catalog_df['category']))
+        if item_category is not None:
+            self.item_category = item_category
+        elif catalog_df is not None:
+            self.item_category = dict(zip(catalog_df['item_idx'], catalog_df['category']))
+        else:
+            self.item_category = {}
         logger.info(f"Loaded feature stores from cache ({len(self.user_stats):,} users, {len(self.item_stats):,} items).")
 
     def prepare_feature_stores(self, train_df: pd.DataFrame, catalog_df: pd.DataFrame, pop_model: PopularityRecommender):
@@ -120,8 +125,17 @@ class PersonalizedRankingModel:
         als_score: float,
         sem_score: float
     ) -> np.ndarray:
-        u_info = self.user_stats.get(user_idx, {'count': 0.0, 'pos_count': 0.0, 'mean_rating': 4.0})
-        i_info = self.item_stats.get(item_idx, {'count': 0.0, 'pos_count': 0.0, 'mean_rating': 4.0, 'pop_score': 0.0})
+        if hasattr(self.user_stats, "get_tuple"):
+            u_cnt, u_pos, u_mean = self.user_stats.get_tuple(user_idx)
+        else:
+            u_info = self.user_stats.get(user_idx, {'count': 0.0, 'pos_count': 0.0, 'mean_rating': 4.0})
+            u_cnt, u_pos, u_mean = u_info['count'], u_info['pos_count'], u_info['mean_rating']
+
+        if hasattr(self.item_stats, "get_tuple"):
+            i_cnt, i_pos, i_mean, i_pop = self.item_stats.get_tuple(item_idx)
+        else:
+            i_info = self.item_stats.get(item_idx, {'count': 0.0, 'pos_count': 0.0, 'mean_rating': 4.0, 'pop_score': 0.0})
+            i_cnt, i_pos, i_mean, i_pop = i_info['count'], i_info['pos_count'], i_info['mean_rating'], i_info['pop_score']
 
         hybrid_score = 0.60 * als_score + 0.40 * sem_score
         candidate_rank = 1.0 / (rank + 1.0)
@@ -135,13 +149,13 @@ class PersonalizedRankingModel:
             sem_score,
             hybrid_score,
             candidate_rank,
-            u_info['count'],
-            u_info['pos_count'],
-            u_info['mean_rating'],
-            i_info['count'],
-            i_info['pos_count'],
-            i_info['mean_rating'],
-            i_info['pop_score'],
+            u_cnt,
+            u_pos,
+            u_mean,
+            i_cnt,
+            i_pos,
+            i_mean,
+            i_pop,
             category_match
         ], dtype=np.float32)
         return feats

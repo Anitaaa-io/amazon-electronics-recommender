@@ -21,6 +21,7 @@ from src.evaluation.metrics import evaluate_batch_recommendations
 from src.models.embeddings import SemanticEmbeddingRecommender
 from src.models.ranking import PersonalizedRankingModel
 from src.models.popularity import PopularityRecommender
+from src.storage.compact_store import CompactEmbeddingMatrix, CompactItemStats, ContiguousIndexMap
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -41,11 +42,13 @@ class DiversityNoveltyReranker:
         self.novelty_weight = novelty_weight
         self.max_items_per_category = max_items_per_category
 
-        self.item_embeddings: np.ndarray = None
-        self.item_idx_to_row: Dict[int, int] = {}
-        self.item_category: Dict[int, str] = {}
-        self.item_popularity_prob: Dict[int, float] = {}
-        self.long_tail_items: Set[int] = set()
+        self.item_embeddings: Any = None
+        self.item_idx_to_row: Any = {}
+        self.item_category: Any = {}
+        self.item_popularity_prob: Any = {}
+        self.long_tail_items: Any = set()
+        self._item_pop_prob_arr: Optional[np.ndarray] = None
+        self._long_tail_mask: Optional[np.ndarray] = None
         self.is_initialized: bool = False
 
     @property
@@ -57,20 +60,46 @@ class DiversityNoveltyReranker:
         catalog_path: Path = METADATA_DIR / "product_catalog.parquet",
         embeddings_path: Path = MODELS_DIR / "embeddings" / "product_embeddings.npy",
         train_path: Path = PROCESSED_DATA_DIR / "train.parquet",
-        item_stats: Optional[Dict[int, Dict[str, float]]] = None,
+        item_stats: Optional[Any] = None,
         catalog_df: Optional[pd.DataFrame] = None,
-        item_category: Optional[Dict[int, str]] = None,
+        item_category: Optional[Any] = None,
+        catalog_store: Optional[Any] = None,
+        embeddings_obj: Optional[Any] = None,
     ):
         logger.info("Initializing Diversity & Novelty Reranker...")
-        cat_df = catalog_df if catalog_df is not None else pd.read_parquet(catalog_path)
-        self.item_idx_to_row = {idx: i for i, idx in enumerate(cat_df['item_idx'])}
-        self.item_category = item_category if item_category is not None else dict(zip(cat_df['item_idx'], cat_df['category']))
+        if catalog_store is not None:
+            self.item_idx_to_row = ContiguousIndexMap(catalog_store.n_items)
+            self.item_category = item_category if item_category is not None else catalog_store.category_lookup
+        else:
+            cat_df = catalog_df if catalog_df is not None else pd.read_parquet(catalog_path)
+            self.item_idx_to_row = {idx: i for i, idx in enumerate(cat_df['item_idx'])}
+            self.item_category = item_category if item_category is not None else dict(zip(cat_df['item_idx'], cat_df['category']))
 
-        logger.info("Loading precomputed semantic embeddings...")
-        self.item_embeddings = np.load(embeddings_path, mmap_mode='r')
+        compact_emb_path = MODELS_DIR / "embeddings" / "compact_embeddings.npz"
+        if embeddings_obj is not None:
+            self.item_embeddings = embeddings_obj
+        elif compact_emb_path.exists():
+            logger.info("Loading compact semantic embeddings...")
+            self.item_embeddings = CompactEmbeddingMatrix.from_npz(compact_emb_path)
+        else:
+            logger.info("Loading precomputed semantic embeddings...")
+            self.item_embeddings = np.load(embeddings_path, mmap_mode='r')
 
         logger.info("Computing catalog-wide interaction probabilities for self-information novelty...")
-        if item_stats:
+        if isinstance(item_stats, CompactItemStats):
+            counts = np.asarray(item_stats.arr[:, 0], dtype=np.float32)
+            pos_mask = counts > 0.0
+            total_interactions = float(counts[pos_mask].sum()) or 1.0
+            self._item_pop_prob_arr = np.where(pos_mask, counts / total_interactions, 0.0).astype(np.float32)
+            pos_counts_sorted = np.sort(counts[pos_mask])[::-1]
+            top_20_pct_count = int(0.20 * len(pos_counts_sorted))
+            popular_cutoff = float(pos_counts_sorted[top_20_pct_count]) if top_20_pct_count < len(pos_counts_sorted) else 1.0
+            self._long_tail_mask = pos_mask & (counts < popular_cutoff)
+            long_tail_count = int(self._long_tail_mask.sum())
+            self.is_initialized = True
+            logger.info(f"Initialized DiversityNoveltyReranker with {long_tail_count:,} long-tail items identified.")
+            return
+        elif item_stats:
             counts_dict = {int(it): float(st.get('count', 0.0)) for it, st in item_stats.items() if st.get('count', 0.0) > 0}
             total_interactions = sum(counts_dict.values()) or 1.0
             self.item_popularity_prob = {
@@ -105,6 +134,11 @@ class DiversityNoveltyReranker:
 
     def compute_self_information(self, item_idx: int) -> float:
         """Self-information -log2(P(item)). Higher = more novel."""
+        if self._item_pop_prob_arr is not None:
+            prob = float(self._item_pop_prob_arr[item_idx]) if 0 <= item_idx < len(self._item_pop_prob_arr) else 0.0
+            if prob <= 0.0:
+                prob = 1e-7
+            return -math.log2(max(prob, 1e-8))
         prob = self.item_popularity_prob.get(item_idx, 1e-7)
         return -math.log2(max(prob, 1e-8))
 
@@ -135,6 +169,9 @@ class DiversityNoveltyReranker:
         """Fraction of recommended items belonging to long tail."""
         if not item_list:
             return 0.0
+        if self._long_tail_mask is not None:
+            n = len(self._long_tail_mask)
+            return float(sum(1 for i in item_list if 0 <= i < n and bool(self._long_tail_mask[i])) / len(item_list))
         return float(sum(1 for i in item_list if i in self.long_tail_items) / len(item_list))
 
     def rerank_mmr(
