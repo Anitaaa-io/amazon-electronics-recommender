@@ -63,9 +63,6 @@ export default function Navbar() {
                 <span className="font-extrabold text-lg text-white tracking-tight">
                   Amazon<span className="text-amber-400">Recs</span>
                 </span>
-                <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
-                  AI ML
-                </span>
               </div>
               <p className="text-[11px] text-slate-400 hidden sm:block">
                 Production Recommendation Engine
@@ -82,11 +79,10 @@ export default function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-all ${
-                    isActive
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-all ${isActive
                       ? "bg-amber-500/15 text-amber-300 border border-amber-500/30 shadow-sm"
                       : "text-slate-300 hover:text-white hover:bg-slate-800/60"
-                  }`}
+                    }`}
                 >
                   <Icon className={`w-4 h-4 ${isActive ? "text-amber-400" : "text-slate-400"}`} />
                   {link.label}
@@ -145,11 +141,10 @@ export default function Navbar() {
                 key={link.href}
                 href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium ${
-                  isActive
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium ${isActive
                     ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
                     : "text-slate-300 hover:bg-slate-800 hover:text-white"
-                }`}
+                  }`}
               >
                 <Icon className={`w-4 h-4 ${isActive ? "text-amber-400" : "text-slate-400"}`} />
                 {link.label}
@@ -158,9 +153,8 @@ export default function Navbar() {
           })}
           <div className="pt-3 border-t border-slate-800/80 flex items-center gap-2 text-xs text-slate-400 px-2">
             <span
-              className={`h-2 w-2 rounded-full ${
-                health?.engine_ready ? "bg-emerald-500" : "bg-amber-500"
-              }`}
+              className={`h-2 w-2 rounded-full ${health?.engine_ready ? "bg-emerald-500" : "bg-amber-500"
+                }`}
             />
             Status: {health?.engine_ready ? "FastAPI Canonical Engine Ready" : "Initializing API"}
           </div>
