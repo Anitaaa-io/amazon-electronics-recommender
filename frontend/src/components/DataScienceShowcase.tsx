@@ -240,9 +240,9 @@ export default function DataScienceShowcase({ metricsTable }: DataScienceShowcas
       : 0.0669;
 
   return (
-    <div className="space-y-16">
+    <div className="space-y-12">
       {/* Main Showcase Banner */}
-      <section className="p-6 sm:p-8 rounded-3xl glass-panel border border-amber-500/20 relative overflow-hidden space-y-6">
+      <section className="p-5 sm:p-7 rounded-3xl glass-panel border border-amber-500/30 shadow-lg shadow-amber-500/5 relative overflow-hidden space-y-5">
         <div className="absolute -right-24 -top-24 w-72 h-72 bg-amber-500/10 blur-[100px] rounded-full pointer-events-none" />
         <div className="absolute -left-24 -bottom-24 w-72 h-72 bg-blue-500/10 blur-[100px] rounded-full pointer-events-none" />
 
@@ -354,7 +354,7 @@ export default function DataScienceShowcase({ metricsTable }: DataScienceShowcas
                   <div className="flex justify-between text-xs">
                     <span className="text-slate-300">{b.bucket}</span>
                     <span className="font-mono text-slate-400">
-                      {b.users.toLocaleString()} <strong className="text-slate-200">({b.pct}%)</strong>
+                      {b.users.toLocaleString("en-US")} <strong className="text-slate-200">({b.pct}%)</strong>
                     </span>
                   </div>
                   <div className="w-full h-2 rounded-full bg-slate-800/90 overflow-hidden">
@@ -390,7 +390,7 @@ export default function DataScienceShowcase({ metricsTable }: DataScienceShowcas
                       <div
                         className="w-full rounded-t bg-gradient-to-t from-purple-600/80 to-amber-400/90 group-hover:from-amber-500 group-hover:to-amber-300 transition-all"
                         style={{ height: `${heightPct}%` }}
-                        title={`${item.year}: ${item.count.toLocaleString()} interactions`}
+                        title={`${item.year}: ${item.count.toLocaleString("en-US")} interactions`}
                       />
                     </div>
                     <span className="text-[9px] font-mono text-slate-500 -rotate-45 origin-top-left translate-y-1">

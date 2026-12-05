@@ -24,20 +24,23 @@ export default function AboutPage() {
   }, []);
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-12">
       {/* Header */}
-      <div className="space-y-4 max-w-3xl">
+      <div className="space-y-3 max-w-3xl">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-xs font-semibold text-amber-400">
           <Cpu className="w-3.5 h-3.5" /> Technical Architecture &amp; System Design
         </div>
-        <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
+        <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
           How the Amazon Electronics Recommender Works
         </h1>
-        <p className="text-base text-slate-300 leading-relaxed">
+        <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
           An in-depth explanation of the production multi-stage machine learning pipeline,
           retrieval channels, ranking models, and factual explainability engine.
         </p>
       </div>
+
+      {/* Deep Data Science & ML Engineering Showcase — Prominently Above the Fold */}
+      <DataScienceShowcase metricsTable={metrics?.metrics_table} />
 
       {/* System Architecture Flow Diagram */}
       <section className="space-y-6">
@@ -103,9 +106,6 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
-
-      {/* Deep Data Science & ML Engineering Showcase */}
-      <DataScienceShowcase metricsTable={metrics?.metrics_table} />
 
       {/* Real Offline Evaluation Benchmark Table */}
       {metrics?.metrics_table && metrics.metrics_table.length > 0 && (
