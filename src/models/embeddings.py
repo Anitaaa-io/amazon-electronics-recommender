@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Dict, List, Set, Any, Tuple
 import numpy as np
 import pandas as pd
-from sentence_transformers import SentenceTransformer
 
 from src.config import PROCESSED_DATA_DIR, METADATA_DIR, MODELS_DIR, REPORTS_DIR, EVAL_KS
 from src.evaluation.metrics import evaluate_batch_recommendations
@@ -43,6 +42,7 @@ class SemanticEmbeddingRecommender:
             logger.info(f"Loaded embeddings matrix shape: {self.embeddings.shape}")
         else:
             import re
+            from sentence_transformers import SentenceTransformer
             logger.info(f"Encoding product catalog using SentenceTransformer('{self.model_name}')...")
             self.encoder = SentenceTransformer(self.model_name)
             raw_texts = catalog_df['content_text'].fillna("").tolist()
@@ -64,6 +64,7 @@ class SemanticEmbeddingRecommender:
     def query_by_text(self, query: str, top_k: int = 10) -> List[Tuple[int, float]]:
         """Retrieve top-K products semantically matching text query."""
         if self.encoder is None:
+            from sentence_transformers import SentenceTransformer
             try:
                 self.encoder = SentenceTransformer(self.model_name, local_files_only=True)
             except Exception:

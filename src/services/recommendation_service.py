@@ -52,8 +52,10 @@ class RecommendationService:
             from src.features.feedback_manager import FeedbackManager
             self.feedback_manager = FeedbackManager()
 
-            # Build fast ASIN -> item_idx index from catalog_df if available
-            if self.engine.catalog_df is not None:
+            # Reuse ASIN -> item_idx index already built by RecommendationEngine
+            if self.engine.asin_to_idx:
+                self._catalog_asin_index = self.engine.asin_to_idx
+            elif self.engine.catalog_df is not None:
                 self._catalog_asin_index = dict(
                     zip(
                         self.engine.catalog_df["parent_asin"].astype(str),

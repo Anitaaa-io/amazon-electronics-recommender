@@ -44,7 +44,9 @@ class FastCandidateRetriever:
         catalog_path: Path = METADATA_DIR / "product_catalog.parquet",
         cf_dir: Path = MODELS_DIR / "cf",
         emb_path: Path = MODELS_DIR / "embeddings" / "product_embeddings.npy",
-        pop_path: Path = MODELS_DIR / "popularity" / "popular_items.parquet"
+        pop_path: Path = MODELS_DIR / "popularity" / "popular_items.parquet",
+        catalog_df: Optional[pd.DataFrame] = None,
+        item_category: Optional[Dict[int, str]] = None,
     ):
         logger.info("Initializing FastCandidateRetriever channels...")
         
@@ -70,9 +72,15 @@ class FastCandidateRetriever:
             pop_df = pd.read_parquet(pop_path)
             self.popular_items_idx = pop_df['item_idx'].tolist()
 
-        if catalog_path.exists():
+        if catalog_df is not None:
+            cat_df = catalog_df[['item_idx', 'category']]
+        elif catalog_path.exists():
             cat_df = pd.read_parquet(catalog_path, columns=['item_idx', 'category'])
-            self.item_category = dict(zip(cat_df['item_idx'], cat_df['category']))
+        else:
+            cat_df = None
+
+        if cat_df is not None:
+            self.item_category = item_category if item_category is not None else dict(zip(cat_df['item_idx'], cat_df['category']))
             
             pop_rank = {it: r for r, it in enumerate(self.popular_items_idx)}
             for cat in cat_df['category'].dropna().unique():

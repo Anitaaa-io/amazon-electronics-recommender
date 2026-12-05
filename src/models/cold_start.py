@@ -35,23 +35,41 @@ class ColdStartEngine:
         self.item_to_category: Dict[int, str] = {}
         self.item_to_brand: Dict[int, str] = {}
         self.item_to_title: Dict[int, str] = {}
+        self._shared_item_metadata: Optional[Dict[int, Dict[str, Any]]] = None
         self.is_initialized = False
 
     @property
     def is_ready(self) -> bool:
         return self.is_initialized
 
-    def initialize(self, catalog_path: Path = METADATA_DIR / "product_catalog.parquet"):
+    def _get_item_category(self, item_idx: int) -> str:
+        if self.item_to_category:
+            return self.item_to_category.get(item_idx, "Electronics")
+        if self._shared_item_metadata is not None:
+            return self._shared_item_metadata.get(item_idx, {}).get("category", "Electronics")
+        return "Electronics"
+
+    def initialize(
+        self,
+        catalog_path: Path = METADATA_DIR / "product_catalog.parquet",
+        catalog_df: Optional[pd.DataFrame] = None,
+        item_metadata: Optional[Dict[int, Dict[str, Any]]] = None,
+        item_to_category: Optional[Dict[int, str]] = None,
+    ):
         """Load catalog metadata, precomputed popularity, and embeddings."""
         logger.info("Initializing ColdStartEngine...")
         self.popularity_model.load_or_fit()
-        self.catalog_df = pd.read_parquet(catalog_path)
+        self.catalog_df = catalog_df if catalog_df is not None else pd.read_parquet(catalog_path)
         self.semantic_model.fit_or_load(self.catalog_df)
 
         self.categories = sorted(self.catalog_df['category'].dropna().unique().tolist())
-        self.item_to_category = dict(zip(self.catalog_df['item_idx'], self.catalog_df['category']))
-        self.item_to_brand = dict(zip(self.catalog_df['item_idx'], self.catalog_df['brand']))
-        self.item_to_title = dict(zip(self.catalog_df['item_idx'], self.catalog_df['title']))
+        if item_metadata is not None:
+            self._shared_item_metadata = item_metadata
+            self.item_to_category = item_to_category if item_to_category is not None else {}
+        else:
+            self.item_to_category = item_to_category if item_to_category is not None else dict(zip(self.catalog_df['item_idx'], self.catalog_df['category']))
+            self.item_to_brand = dict(zip(self.catalog_df['item_idx'], self.catalog_df['brand']))
+            self.item_to_title = dict(zip(self.catalog_df['item_idx'], self.catalog_df['title']))
 
         # Index popular items by category for instant stratified retrieval
         logger.info("Indexing popular items per category for stratified cold-start exploration...")
@@ -138,7 +156,7 @@ class ColdStartEngine:
         matches = self.semantic_model.query_by_text(item_text_or_metadata, top_k=top_k)
         results = []
         for item_idx, sim_score in matches:
-            cat = self.item_to_category.get(item_idx, "Electronics")
+            cat = self._get_item_category(item_idx)
             results.append((item_idx, sim_score, f"Semantically related in {cat}"))
         return results
 
@@ -153,7 +171,7 @@ class ColdStartEngine:
         sim_items = self.semantic_model.query_similar_items(item_idx, top_k=top_k)
         results = []
         for i_idx, score in sim_items:
-            cat = self.item_to_category.get(i_idx, "Electronics")
+            cat = self._get_item_category(i_idx)
             results.append((i_idx, score, f"Similar specifications & features in {cat}"))
         return results
 

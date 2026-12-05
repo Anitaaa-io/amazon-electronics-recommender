@@ -10,6 +10,7 @@ Integrates:
 Loads saved models once at initialization without inference training.
 """
 
+import gc
 import json
 import logging
 import time
@@ -41,7 +42,8 @@ class RecommendationEngine:
         self.explainer = RecommendationExplainer()
 
         self.user_to_idx: Dict[str, int] = {}
-        self.idx_to_user: Dict[int, str] = {}
+        self._user_idx_upper_bound: int = 0
+        self._valid_user_indices: Optional[Set[int]] = None
         self.asin_to_idx: Dict[str, int] = {}
         self.idx_to_asin: Dict[int, str] = {}
         self.user_history: Dict[int, List[int]] = {}
@@ -63,15 +65,34 @@ class RecommendationEngine:
         if user_map_path.exists():
             u_df = pd.read_parquet(user_map_path)
             self.user_to_idx = dict(zip(u_df['user_id'], u_df['user_idx']))
-            self.idx_to_user = dict(zip(u_df['user_idx'], u_df['user_id']))
+            n_users = len(u_df)
+            if (
+                n_users > 0
+                and int(u_df['user_idx'].min()) == 0
+                and int(u_df['user_idx'].max()) == n_users - 1
+                and u_df['user_idx'].is_unique
+            ):
+                self._user_idx_upper_bound = n_users
+                self._valid_user_indices = None
+            else:
+                self._user_idx_upper_bound = 0
+                self._valid_user_indices = set(u_df['user_idx'].astype(int))
+            del u_df
 
         if item_map_path.exists():
             i_df = pd.read_parquet(item_map_path)
             self.asin_to_idx = dict(zip(i_df['parent_asin'], i_df['item_idx']))
             self.idx_to_asin = dict(zip(i_df['item_idx'], i_df['parent_asin']))
+            del i_df
 
         if catalog_path.exists():
             self.catalog_df = pd.read_parquet(catalog_path)
+
+        shared_item_category = (
+            dict(zip(self.catalog_df['item_idx'], self.catalog_df['category']))
+            if self.catalog_df is not None
+            else {}
+        )
 
         # 2. Check for precomputed feature cache
         cache_path = METADATA_DIR / "precomputed_features.pkl"
@@ -81,23 +102,45 @@ class RecommendationEngine:
             with open(cache_path, "rb") as f:
                 cached = pickle.load(f)
             self.user_history = cached.get("user_history", {})
-            self.retriever.initialize(catalog_path=catalog_path)
+            item_stats = cached.get("item_stats", {})
+            user_stats = cached.get("user_stats", {})
+            user_top_category = cached.get("user_top_category", {})
+            item_metadata = cached.get("item_metadata", {})
+            del cached
+
+            self.retriever.initialize(
+                catalog_path=catalog_path,
+                catalog_df=self.catalog_df,
+                item_category=shared_item_category,
+            )
             self.ranker.load()
             self.ranker.load_precomputed_stores(
-                user_stats=cached.get("user_stats", {}),
-                item_stats=cached.get("item_stats", {}),
-                user_top_category=cached.get("user_top_category", {}),
-                catalog_df=self.catalog_df
+                user_stats=user_stats,
+                item_stats=item_stats,
+                user_top_category=user_top_category,
+                catalog_df=self.catalog_df,
+                item_category=shared_item_category,
             )
-            self.cold_start.initialize(catalog_path=catalog_path)
-            self.reranker.initialize(catalog_path=catalog_path, item_stats=cached.get("item_stats"))
+            self.cold_start.initialize(
+                catalog_path=catalog_path,
+                catalog_df=self.catalog_df,
+                item_metadata=item_metadata,
+                item_to_category=shared_item_category,
+            )
+            self.reranker.initialize(
+                catalog_path=catalog_path,
+                item_stats=item_stats,
+                catalog_df=self.catalog_df,
+                item_category=shared_item_category,
+            )
             self.explainer.load_precomputed_stores(
                 user_history=self.user_history,
-                user_top_category=cached.get("user_top_category", {}),
-                item_metadata=cached.get("item_metadata", {}),
-                catalog_df=self.catalog_df
+                user_top_category=user_top_category,
+                item_metadata=item_metadata,
+                catalog_df=self.catalog_df,
             )
             self.is_ready = True
+            gc.collect()
             logger.info(f"Canonical RecommendationEngine ready in {(time.perf_counter() - t0):.2f}s.")
             return
 
@@ -109,7 +152,11 @@ class RecommendationEngine:
             self.user_history = pos_df.groupby('user_idx')['item_idx'].apply(list).to_dict()
 
         # 3. Initialize components
-        self.retriever.initialize(catalog_path=catalog_path)
+        self.retriever.initialize(
+            catalog_path=catalog_path,
+            catalog_df=self.catalog_df,
+            item_category=shared_item_category,
+        )
         self.ranker.load()
         if train_path.exists() and catalog_path.exists():
             from src.models.popularity import PopularityRecommender
@@ -117,17 +164,28 @@ class RecommendationEngine:
             pop.load_or_fit()
             self.ranker.prepare_feature_stores(pd.read_parquet(train_path), self.catalog_df, pop)
 
-        self.cold_start.initialize(catalog_path=catalog_path)
-        self.reranker.initialize(catalog_path=catalog_path)
+        self.cold_start.initialize(
+            catalog_path=catalog_path,
+            catalog_df=self.catalog_df,
+            item_to_category=shared_item_category,
+        )
+        self.reranker.initialize(
+            catalog_path=catalog_path,
+            catalog_df=self.catalog_df,
+            item_category=shared_item_category,
+        )
         self.explainer.initialize(catalog_path=catalog_path, train_path=train_path)
 
         self.is_ready = True
+        gc.collect()
         logger.info(f"Canonical RecommendationEngine ready in {(time.perf_counter() - t0):.2f}s.")
 
     def _resolve_user_idx(self, user_id: Union[str, int]) -> Optional[int]:
         """Convert string user_id or int to canonical user_idx."""
         if isinstance(user_id, int):
-            return user_id if user_id in self.idx_to_user else None
+            if self._valid_user_indices is not None:
+                return user_id if user_id in self._valid_user_indices else None
+            return user_id if 0 <= user_id < self._user_idx_upper_bound else None
         return self.user_to_idx.get(str(user_id))
 
     def _resolve_item_idx(self, item_id: Union[str, int]) -> Optional[int]:

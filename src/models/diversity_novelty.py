@@ -57,12 +57,14 @@ class DiversityNoveltyReranker:
         catalog_path: Path = METADATA_DIR / "product_catalog.parquet",
         embeddings_path: Path = MODELS_DIR / "embeddings" / "product_embeddings.npy",
         train_path: Path = PROCESSED_DATA_DIR / "train.parquet",
-        item_stats: Optional[Dict[int, Dict[str, float]]] = None
+        item_stats: Optional[Dict[int, Dict[str, float]]] = None,
+        catalog_df: Optional[pd.DataFrame] = None,
+        item_category: Optional[Dict[int, str]] = None,
     ):
         logger.info("Initializing Diversity & Novelty Reranker...")
-        catalog_df = pd.read_parquet(catalog_path)
-        self.item_idx_to_row = {idx: i for i, idx in enumerate(catalog_df['item_idx'])}
-        self.item_category = dict(zip(catalog_df['item_idx'], catalog_df['category']))
+        cat_df = catalog_df if catalog_df is not None else pd.read_parquet(catalog_path)
+        self.item_idx_to_row = {idx: i for i, idx in enumerate(cat_df['item_idx'])}
+        self.item_category = item_category if item_category is not None else dict(zip(cat_df['item_idx'], cat_df['category']))
 
         logger.info("Loading precomputed semantic embeddings...")
         self.item_embeddings = np.load(embeddings_path, mmap_mode='r')

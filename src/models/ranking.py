@@ -8,7 +8,7 @@ import json
 import logging
 import pickle
 from pathlib import Path
-from typing import Dict, List, Set, Any, Tuple
+from typing import Dict, List, Set, Any, Tuple, Optional
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
@@ -59,13 +59,14 @@ class PersonalizedRankingModel:
         user_stats: Dict[int, Dict[str, float]],
         item_stats: Dict[int, Dict[str, float]],
         user_top_category: Dict[int, str],
-        catalog_df: pd.DataFrame
+        catalog_df: pd.DataFrame,
+        item_category: Optional[Dict[int, str]] = None,
     ):
         """Directly populate feature stores from precomputed cache."""
         self.user_stats = user_stats
         self.item_stats = item_stats
         self.user_top_category = user_top_category
-        self.item_category = dict(zip(catalog_df['item_idx'], catalog_df['category']))
+        self.item_category = item_category if item_category is not None else dict(zip(catalog_df['item_idx'], catalog_df['category']))
         logger.info(f"Loaded feature stores from cache ({len(self.user_stats):,} users, {len(self.item_stats):,} items).")
 
     def prepare_feature_stores(self, train_df: pd.DataFrame, catalog_df: pd.DataFrame, pop_model: PopularityRecommender):

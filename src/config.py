@@ -64,11 +64,11 @@ API_PORT = int(os.getenv("PORT", os.getenv("API_PORT", 8000)))
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 FEEDBACK_DB_PATH = Path(os.getenv("FEEDBACK_DB_PATH", str(DATA_DIR / "user_feedback.db")))
 
-# CORS Allowed Origins
+# CORS Allowed Origins (strips trailing slashes to match browser Origin headers)
 def get_cors_origins() -> List[str]:
     raw_origins = os.getenv("CORS_ORIGINS", "")
     if raw_origins:
-        return [o.strip() for o in raw_origins.split(",") if o.strip()]
+        return [o.strip().rstrip("/") for o in raw_origins.split(",") if o.strip()]
     return [
         "http://localhost:3000",
         "http://127.0.0.1:3000",
