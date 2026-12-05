@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { OfflineMetrics } from "@/types/api";
+import DataScienceShowcase from "@/components/DataScienceShowcase";
 
 export default function AboutPage() {
   const [metrics, setMetrics] = useState<OfflineMetrics | null>(null);
@@ -102,6 +103,9 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
+
+      {/* Deep Data Science & ML Engineering Showcase */}
+      <DataScienceShowcase metricsTable={metrics?.metrics_table} />
 
       {/* Real Offline Evaluation Benchmark Table */}
       {metrics?.metrics_table && metrics.metrics_table.length > 0 && (
