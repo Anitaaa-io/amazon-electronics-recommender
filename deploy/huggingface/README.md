@@ -1,6 +1,5 @@
 ---
 title: Amazon Electronics Recommendation API
-emoji: ⚡
 colorFrom: indigo
 colorTo: amber
 sdk: docker
